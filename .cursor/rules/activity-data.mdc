@@ -11,5 +11,5 @@ Read `docs/activity-data.md` before editing these files. Update that doc if the 
 - Keep `DmuActivity` as the app model. Map external payloads onto it in `src/services/`.
 - `overview` is stored as HTML and rendered unescaped. Escape every other text field at render time.
 - Live fetches and faculty photo uploads go through `src/services/synapseApiService.ts` when `usesMockActivityData` is false. Do not add paths, auth, or fields beyond `docs/activity-data.md`.
-- Clone mock activities before returning them. Mock photo replacement stores a `blob:` URL and must revoke the previous `blob:` URL. A successful Synapse upload stores `data.url` and does not create a `blob:` URL.
+- Clone mock activities before returning them. Mock photo replacement stores a `blob:` URL and must revoke the previous `blob:` URL. A successful Synapse upload stores `data.url` plus a `t` query and does not create a `blob:` URL.
 - New mock codes belong in the catalog, the sidebar hint, and `docs/activity-data.md`.

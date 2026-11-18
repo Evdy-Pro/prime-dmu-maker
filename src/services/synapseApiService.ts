@@ -77,7 +77,7 @@ export async function uploadFacultyPhoto(input: {
   if (typeof url !== "string" || !url.trim()) {
     throw new Error("Synapse upload did not return an image URL.");
   }
-  return url;
+  return withCacheBuster(url, Date.now());
 }
 
 function apiUrl(path: string): string {
@@ -172,11 +172,11 @@ function collectValidationMessages(body: unknown): string {
 function mapActivity(data: Record<string, unknown>, requestedCode: string): DmuActivity {
   const credits = record(data.cme_credits);
   const activityCode = text(data.activity_code).trim() || requestedCode;
-  const cacheBuster = "?t=" + Date.now();
+  const fetchedAt = Date.now();
   const faculty = Array.isArray(data.faculty)
     ? data.faculty.flatMap((value) => {
         const member = record(value);
-        return member ? [mapFaculty(member, cacheBuster)] : [];
+        return member ? [mapFaculty(member, fetchedAt)] : [];
       })
     : [];
 
@@ -186,13 +186,13 @@ function mapActivity(data: Record<string, unknown>, requestedCode: string): DmuA
     date: text(data.event_date) || text(data.release_date),
     cme_credits: credits ? creditAmount(credits.amount) : "",
     overview: text(data.marketing_overview),
-    artwork_url: withCacheBuster(text(data.artwork_url), cacheBuster),
+    artwork_url: withCacheBuster(text(data.artwork_url), fetchedAt),
     commercial_support_statement: text(data.commercial_support_statement),
     faculty,
   };
 }
 
-function mapFaculty(member: Record<string, unknown>, cacheBuster: string): FacultyMember {
+function mapFaculty(member: Record<string, unknown>, fetchedAt: number): FacultyMember {
   const id = facultyId(member.id);
   return {
     ...(id === undefined ? {} : { id }),
@@ -201,13 +201,25 @@ function mapFaculty(member: Record<string, unknown>, cacheBuster: string): Facul
     titles: [breakTagsToNewlines(text(member.title)), breakTagsToNewlines(text(member.affiliations))]
       .filter(Boolean)
       .join("\n"),
-    photo_url: withCacheBuster(text(member.photo_url), cacheBuster),
+    photo_url: withCacheBuster(text(member.photo_url), fetchedAt),
   };
 }
 
-function withCacheBuster(url: string, cacheBuster: string): string {
+function withCacheBuster(url: string, timestamp: number): string {
   const trimmed = url.trim();
-  return trimmed ? trimmed + cacheBuster : "";
+  if (!trimmed) {
+    return "";
+  }
+
+  const hashIndex = trimmed.indexOf("#");
+  const hash = hashIndex === -1 ? "" : trimmed.slice(hashIndex);
+  const withoutHash = hashIndex === -1 ? trimmed : trimmed.slice(0, hashIndex);
+  const queryIndex = withoutHash.indexOf("?");
+  const path = queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex);
+  const query = queryIndex === -1 ? "" : withoutHash.slice(queryIndex + 1);
+  const params = query.split("&").filter((part) => part.length > 0 && part.split("=")[0] !== "t");
+  params.push(`t=${timestamp}`);
+  return `${path}?${params.join("&")}${hash}`;
 }
 
 function breakTagsToNewlines(value: string): string {

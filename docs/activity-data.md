@@ -17,7 +17,7 @@ Describes `src/types/dmu.ts`, `src/services/mockDataService.ts`, `src/services/s
 
 `id` is the Synapse faculty id. Mock members omit it. A live photo upload sends it as `faculty_id`. `isReplaced` is app state, not a Synapse or mock field. A fetch leaves it unset. A successful photo replacement sets it to `true` on that member.
 
-`titles` is plain text. Newlines become `<br>` in the DMU. Live faculty turn `<br>`, `<br/>`, and `<br />` (any case) in `title` and `affiliations` into newlines, drop carriage returns, collapse consecutive breaks into one newline, trim each field, drop blanks, then join the two fields with a newline. `photo_url` is a remote image URL, a `blob:` URL from a mock replacement, or the `https://` URL returned by a Synapse upload. A non-empty live `artwork_url` or faculty `photo_url` from the activity payload also gets `?t=` plus the fetch timestamp so a replaced file at the same URL is not served from the browser cache. An upload URL is stored as returned.
+`titles` is plain text. Newlines become `<br>` in the DMU. Live faculty turn `<br>`, `<br/>`, and `<br />` (any case) in `title` and `affiliations` into newlines, drop carriage returns, collapse consecutive breaks into one newline, trim each field, drop blanks, then join the two fields with a newline. `photo_url` is a remote image URL, a `blob:` URL from a mock replacement, or the `https://` URL returned by a Synapse upload. A non-empty live `artwork_url` or faculty `photo_url` from the activity payload, and a non-empty upload `data.url`, gains a `t` timestamp so a replaced file at the same URL is not served from the browser cache. The client uses `?` when the URL has no query and `&` when it does, and replaces an existing `t`. One fetch uses the same timestamp for artwork and every faculty photo. An upload uses the timestamp from when that response is stored.
 
 Default colors, also the CSS fallbacks:
 
@@ -63,13 +63,13 @@ The JSON body has a `data` object. Mapped fields:
 | `overview` | `data.marketing_overview`. `null` becomes `""`. HTML is stored as returned |
 | `date` | `data.event_date`, then `data.release_date`, then `""` |
 | `cme_credits` | `data.cme_credits.amount`, or `""` when missing |
-| `artwork_url` | `data.artwork_url`. `null` or blank becomes `""`. A non-empty URL gains `?t=` plus the fetch timestamp |
+| `artwork_url` | `data.artwork_url`. `null` or blank becomes `""`. A non-empty URL gains `t` plus the fetch timestamp (`?` or `&`, replacing an existing `t`) |
 | `commercial_support_statement` | `data.commercial_support_statement`. `null` becomes `""` |
 | `faculty[].id` | `faculty.id` when it is an integer |
 | `faculty[].name` | `faculty.name` |
 | `faculty[].role` | `faculty.role` |
 | `faculty[].titles` | `faculty.title` and `faculty.affiliations`. `<br>`, `<br/>`, and `<br />` (any case) become newlines, carriage returns are removed, consecutive newlines collapse to one, each field is trimmed, blanks are dropped, then the fields are joined with a newline |
-| `faculty[].photo_url` | `faculty.photo_url`. `null` or blank becomes `""`. A non-empty URL gains `?t=` plus the same fetch timestamp as `artwork_url` |
+| `faculty[].photo_url` | `faculty.photo_url`. `null` or blank becomes `""`. A non-empty URL gains `t` plus the same fetch timestamp as `artwork_url` |
 
 `project_code`, `marketing_copy`, `expiration_date`, `email_header_artwork_url`, `consent`, and `sow_status` are not stored.
 
@@ -88,7 +88,7 @@ The JSON body has a `data` object. Mapped fields:
 
 The client rejects a missing `id`, a disallowed type, or a file over 10MB before the request. Those messages stay on that faculty row.
 
-HTTP 201 returns `data.url`. That URL replaces `photo_url`, and the client sets `isReplaced` to `true` on that member. The flag is not sent to Synapse. `file_id` and `file_key` are ignored. The preview and the zip use that remote URL. No `blob:` URL is created for a successful upload.
+HTTP 201 returns `data.url`. A non-empty URL is stored as `photo_url` with `t` plus the timestamp from when the response is stored, using the same `?` or `&` join as the activity fetch, and the client sets `isReplaced` to `true` on that member. The flag is not sent to Synapse. `file_id` and `file_key` are ignored. The preview and the zip use that remote URL, including the `t` query. No `blob:` URL is created for a successful upload.
 
 While an upload is in flight, activity search and export stay disabled.
 
