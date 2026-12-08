@@ -8,7 +8,7 @@ Describes `src/types/dmu.ts`, `src/services/mockDataService.ts`, `src/services/s
 | --- | --- |
 | `activityCode` | Lookup key, export filename, register URL, live-webinar rule |
 | `title` | DMU `<title>` and `<h1>` |
-| `date` | Date line under the header |
+| `date` | Date line under the header. A live value ending in a US zone shows the two-letter form (`ET`, `CT`, `MT`, `PT`) |
 | `cme_credits` | Number or string. Rendered as `FREE {credits} CME/CE` |
 | `overview` | HTML inserted as-is into the overview section. Not escaped |
 | `artwork_url` | Hero image URL. Left as a remote URL in the zip |
@@ -61,7 +61,7 @@ The JSON body has a `data` object. Mapped fields:
 | `activityCode` | `data.activity_code`. A blank value uses the code that was requested |
 | `title` | `data.title` |
 | `overview` | `data.marketing_overview`. `null` becomes `""`. HTML is stored as returned |
-| `date` | `data.event_date`, then `data.release_date`, then `""` |
+| `date` | `data.event_date`, then `data.release_date`, then `""`. Admin sends `event_date` as a finished sentence such as `Wednesday, January 6, 2027 at 5:00 AM EST`, and the app does no other date formatting. When the string ends with a clock time followed by `EST`, `EDT`, `CST`, `CDT`, `MST`, `MDT`, `PST`, or `PDT`, that abbreviation becomes `ET`, `CT`, `MT`, or `PT`. Nothing else in the string changes, so words such as `TEST` or `WEST` are safe, and a bare `release_date` has no zone to change. The date is not editable in the app, so this runs once when the activity loads |
 | `cme_credits` | `data.cme_credits.amount`, or `""` when missing |
 | `artwork_url` | `data.artwork_url`. `null` or blank becomes `""`. A non-empty URL gains `t` plus the fetch timestamp (`?` or `&`, replacing an existing `t`) |
 | `commercial_support_statement` | `data.commercial_support_statement`. `null` becomes `""` |

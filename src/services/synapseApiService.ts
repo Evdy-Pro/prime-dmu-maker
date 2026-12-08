@@ -183,7 +183,7 @@ function mapActivity(data: Record<string, unknown>, requestedCode: string): DmuA
   return {
     activityCode,
     title: text(data.title),
-    date: text(data.event_date) || text(data.release_date),
+    date: normalizeTimeZoneAbbreviation(text(data.event_date) || text(data.release_date)),
     cme_credits: credits ? creditAmount(credits.amount) : "",
     overview: text(data.marketing_overview),
     artwork_url: withCacheBuster(text(data.artwork_url), fetchedAt),
@@ -203,6 +203,15 @@ function mapFaculty(member: Record<string, unknown>, fetchedAt: number): Faculty
       .join("\n"),
     photo_url: withCacheBuster(text(member.photo_url), fetchedAt),
   };
+}
+
+// Admin sends `event_date` as a finished sentence ending in a US zone such as "2:00 PM EST".
+// Rewrite only that trailing abbreviation (EST/EDT -> ET, CST/CDT -> CT, MST/MDT -> MT, PST/PDT -> PT).
+// Anchoring after a clock time keeps words like TEST, BEST, and WEST untouched.
+const TRAILING_US_TIME_ZONE = /(\d{1,2}:\d{2}\s*[AP]M\s+)([ECMP])[SD]T\s*$/i;
+
+function normalizeTimeZoneAbbreviation(value: string): string {
+  return value.replace(TRAILING_US_TIME_ZONE, (_match, prefix: string, zone: string) => `${prefix}${zone.toUpperCase()}T`);
 }
 
 function withCacheBuster(url: string, timestamp: number): string {
